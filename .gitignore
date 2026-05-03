@@ -1,5 +1,12 @@
 __pycache__/
 *.pyc
+.venv/
+__pycache__/
+*.pyc
+jobs.db
+uv.lock
+.python-version
+temp.txt
 *.pyo
 *.pyd
 *.DS_Store
