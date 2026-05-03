@@ -1,10 +1,6 @@
-beautifulsoup4
-lxml
-requests
+streamlit
 pandas
 scikit-learn
 pdfminer.six
-streamlit
-sentence-transformers
-torch
-nltk
+requests
+beautifulsoup4

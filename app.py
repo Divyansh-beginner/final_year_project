@@ -1,152 +1,176 @@
 import streamlit as st
-from utils import extract_resume_text, fetch_all_jobs, match_resume_to_jobs
-import pandas as pd
+from utils import parse_resume, get_job_data, rank_jobs
 
-st.set_page_config(page_title="AI Resume Matcher", layout="wide")
-st.title("📄 AI-Powered Resume Analyzer & Multi-Source Job Matcher")
+st.set_page_config(
+    page_title="Smart Career Assistant",
+    layout="wide"
+)
 
-st.markdown("""
+st.title("🚀 Intelligent Job Recommendation System")
+st.caption("Analyze your profile and discover relevant career opportunities")
+
+st.markdown(
+    """
     <style>
     body {
-        font-family: 'Arial', sans-serif;
         background-color: #121212;
         color: #E0E0E0;
+        font-family: Arial, sans-serif;
     }
 
-    .header {
-        font-size: 36px;
-        color: #E0E0E0;
-        margin-bottom: 20px;
-    }
-
-    .job-card {
+    .job-box {
         background-color: #1E1E1E;
-        padding: 25px;
-        border-radius: 16px;
-        box-shadow: 0 6px 18px rgba(0, 0, 0, 0.2);
-        margin-bottom: 20px;
+        padding: 20px;
+        border-radius: 14px;
+        margin-bottom: 15px;
         transition: transform 0.3s ease, box-shadow 0.3s ease;
+        box-shadow: 0 6px 18px rgba(0, 0, 0, 0.2);
     }
 
-    .job-card:hover {
-        transform: translateY(-5px);
+    .job-box:hover {
+        transform: translateY(-4px);
         box-shadow: 0 10px 30px rgba(0, 0, 0, 0.3);
     }
 
-    .job-card h3 {
-        font-size: 22px;
-        color: #E0E0E0;
-        margin-bottom: 10px;
-    }
-
-    .job-card p {
-        color: #B0B0B0;
-        font-size: 16px;
-        margin-bottom: 15px;
-    }
-
-    .apply-button {
+    .action-btn {
         display: inline-block;
-        padding: 12px 24px;
+        padding: 10px 20px;
         background-color: #0066cc;
-        color: white;
-        font-weight: bold;
-        font-size: 16px;
-        border-radius: 8px;
+        color: white !important;
+        border-radius: 6px;
         text-decoration: none;
-        text-align: center;
-        transition: background-color 0.3s ease;
+        font-weight: 600;
     }
 
-    .apply-button:hover {
+    .action-btn:hover {
         background-color: #004d99;
     }
-
-    .container {
-        max-width: 1200px;
-        margin: 0 auto;
-        padding: 20px;
-    }
-
-    .resume-section {
-        margin-bottom: 30px;
-    }
-
-    .resume-section h2 {
-        font-size: 24px;
-        color: #E0E0E0;
-        margin-bottom: 10px;
-    }
-
-    .text-area {
-        background-color: #2C2C2C;
-        padding: 20px;
-        border-radius: 10px;
-        box-shadow: 0 2px 10px rgba(0, 0, 0, 0.1);
-        color: #E0E0E0;
-    }
     </style>
-""", unsafe_allow_html=True)
+    """,
+    unsafe_allow_html=True
+)
 
-# Sidebar Filters
-st.sidebar.header("Job Filters")
-remote = st.sidebar.checkbox("Only Remote Jobs")
-microsoft_jobs = st.sidebar.checkbox("Only Microsoft Jobs")
-startups = st.sidebar.checkbox("Only Startups (AngelList)")
-tech_stack = st.sidebar.text_input("Filter by Tech Stack (e.g., Python, JavaScript)")
+# Sidebar controls
+st.sidebar.title("🔍 Search Controls")
+remote_only = st.sidebar.checkbox("Remote Only")
+microsoft_only = st.sidebar.checkbox("Filter: Microsoft")
+startup_roles = st.sidebar.checkbox("Startup Roles")
+skill_keyword = st.sidebar.text_input("Skill Keyword")
+top_n = st.sidebar.slider("Number of recommendations", 3, 15, 5)
 
-# File uploader
-uploaded_file = st.file_uploader("Upload your resume (PDF only)", type=["pdf"])
+# File upload
+uploaded_file = st.file_uploader("Upload Resume (PDF)", type=["pdf"])
 
 if uploaded_file:
-    with st.spinner("Extracting text from resume..."):
-        resume_text = extract_resume_text(uploaded_file)
-        st.success("Resume text extracted!")
+    # Step 1: Parse resume
+    try:
+        with st.spinner("Analyzing resume..."):
+            resume_text = parse_resume(uploaded_file)
+        st.success("Resume processed successfully")
+    except Exception as e:
+        st.error(f"Could not read resume: {e}")
+        st.stop()
 
-    st.subheader("Extracted Resume Content:")
-    st.markdown('<div class="resume-section"><div class="text-area">', unsafe_allow_html=True)
-    st.text_area("Resume Text", resume_text, height=250)
-    st.markdown('</div></div>', unsafe_allow_html=True)
+    # Optional preview
+    with st.expander("View extracted resume text"):
+        st.text_area("Resume Text", resume_text, height=250)
 
-    with st.spinner("Fetching live job listings from multiple sources..."):
-        jobs_df = fetch_all_jobs()
+    # Step 2: Fetch jobs
+    try:
+        with st.spinner("Retrieving job data..."):
+            jobs_df = get_job_data()
+    except Exception as e:
+        st.error(f"Could not fetch job data: {e}")
+        st.stop()
 
-    # Make sure 'source' column exists
-    if 'source' not in jobs_df.columns:
-        jobs_df['source'] = jobs_df.apply(
-            lambda row: 'AngelList' if 'angel' in row['company'].lower() else 'LinkedIn', axis=1
+    if jobs_df is None or jobs_df.empty:
+        st.warning("No job data available at the moment.")
+        st.stop()
+
+    # Normalize expected columns
+    if "source" not in jobs_df.columns:
+        jobs_df["source"] = "Online"
+
+    if "title" not in jobs_df.columns:
+        jobs_df["title"] = "Untitled Role"
+
+    if "company" not in jobs_df.columns:
+        jobs_df["company"] = "Unknown Company"
+
+    if "url" not in jobs_df.columns:
+        jobs_df["url"] = "#"
+
+    if "similarity" not in jobs_df.columns:
+        jobs_df["similarity"] = 0.0
+
+    # Step 3: Apply filters before ranking
+    filtered_jobs = jobs_df.copy()
+
+    if remote_only and "remote" in filtered_jobs.columns:
+        filtered_jobs = filtered_jobs[filtered_jobs["remote"] == True]
+
+    if microsoft_only:
+        filtered_jobs = filtered_jobs[
+            filtered_jobs["company"].astype(str).str.contains("Microsoft", case=False, na=False)
+        ]
+
+    if startup_roles:
+        filtered_jobs = filtered_jobs[
+            filtered_jobs["source"].astype(str).str.contains("startup", case=False, na=False)
+        ]
+
+    if skill_keyword and "tech_stack" in filtered_jobs.columns:
+        filtered_jobs = filtered_jobs[
+            filtered_jobs["tech_stack"].astype(str).str.contains(skill_keyword, case=False, na=False)
+        ]
+
+    if filtered_jobs.empty:
+        st.warning("No jobs matched your filters. Try adjusting them.")
+        st.stop()
+
+    # Step 4: Rank jobs
+    try:
+        with st.spinner("Ranking jobs based on your profile..."):
+            matched_jobs = rank_jobs(resume_text, filtered_jobs)
+    except Exception as e:
+        st.error(f"Job ranking failed: {e}")
+        st.stop()
+
+    if matched_jobs is None or matched_jobs.empty:
+        st.warning("No relevant jobs found. Try adjusting filters.")
+        st.stop()
+
+    # Keep only top results
+    if "similarity" in matched_jobs.columns:
+        matched_jobs = matched_jobs.sort_values("similarity", ascending=False)
+
+    matched_jobs = matched_jobs.head(top_n)
+
+    # Output
+    st.subheader("📊 Recommended Opportunities")
+
+    for _, row in matched_jobs.iterrows():
+        title = row.get("title", "Untitled Role")
+        company = row.get("company", "Unknown Company")
+        similarity = row.get("similarity", 0.0)
+        url = str(row.get("url", "")).strip()
+
+        if not url or url == "#":
+            url = "https://www.google.com/search?q=" + title.replace(" ", "+")
+
+        if not url.startswith("http://") and not url.startswith("https://"):
+            url = "https://" + url.lstrip("/")
+
+        st.markdown(
+            f"""
+            <div class="job-box">
+                <h3>{title} at {company}</h3>
+                <p><strong>Match Confidence:</strong> {similarity:.2f}</p>
+                <a class="action-btn" href="{url}" target="_blank" rel="noopener noreferrer">View Details</a>
+            </div>
+            """,
+            unsafe_allow_html=True
         )
 
-    # Apply filters BEFORE matching
-    if not jobs_df.empty:
-        if remote:
-            if 'remote' in jobs_df.columns:
-                jobs_df = jobs_df[jobs_df['remote'] == True]
-        if microsoft_jobs:
-            jobs_df = jobs_df[jobs_df['company'].str.contains('Microsoft', case=False, na=False)]
-        if startups:
-            jobs_df = jobs_df[jobs_df['source'] == 'AngelList']
-        if tech_stack:
-            if 'tech_stack' in jobs_df.columns:
-                jobs_df = jobs_df[jobs_df['tech_stack'].str.contains(tech_stack, case=False, na=False)]
-
-        with st.spinner("Matching your resume with available jobs..."):
-            matched_jobs = match_resume_to_jobs(resume_text, jobs_df)
-
-        if not matched_jobs.empty:
-            st.subheader("💼 Top Job Matches for You:")
-            for _, row in matched_jobs.iterrows():
-                st.markdown(f"""
-                    <div class="job-card">
-                        <h3>{row['title']} at {row['company']}</h3>
-                        <p><strong>Similarity Score:</strong> {row['similarity']:.2f}</p>
-                        <a class="apply-button" href="{row['url']}" target="_blank">🔗 Apply Now</a>
-                    </div>
-                """, unsafe_allow_html=True)
-        else:
-            st.warning("⚠️ No jobs matched your resume after applying filters.")
-    else:
-        st.warning("⚠️ Could not fetch jobs. Try again later.")
-
 else:
-    st.info("Upload a PDF resume to get started.")
+    st.info("Upload your resume to begin analysis.")

@@ -1,0 +1,17 @@
+.
+├── README.md
+├── __pycache__
+│   └── utils.cpython-310.pyc
+├── app.py
+├── database.py
+├── init_db.py
+├── job_scraper.py
+├── jobs.csv
+├── jobs.db
+├── main.py
+├── pyproject.toml
+├── requirements.txt
+├── temp.txt
+└── utils.py
+
+2 directories, 13 files

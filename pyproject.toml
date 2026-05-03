@@ -1,0 +1,14 @@
+[project]
+name = "ai-powered-resume-analyzer-multi-source-job-matcher"
+version = "0.1.0"
+description = "Add your description here"
+readme = "README.md"
+requires-python = ">=3.10"
+dependencies = [
+    "beautifulsoup4>=4.14.3",
+    "pandas>=2.3.3",
+    "pdfminer-six>=20260107",
+    "requests>=2.33.1",
+    "scikit-learn>=1.7.2",
+    "streamlit>=1.56.0",
+]
